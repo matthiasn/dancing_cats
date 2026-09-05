@@ -9,6 +9,16 @@ No Riverpod, no service locator, no database, no localization. The runtime closu
 
 ## Run
 
+The independent [3D waterfront](lib/features/waterfront_3d/README.md) has its own
+Flutter Scene entrypoint, animated cats and helicopter camera tour:
+
+```sh
+fvm flutter run --enable-flutter-gpu -d linux \
+  -t lib/features/waterfront_3d/waterfront_3d_main.dart
+```
+
+The original 2D dance player runs as before:
+
 ```sh
 fvm flutter run -d linux \
   --dart-define=DANCE_AUDIO=/abs/path/to/track.mp3

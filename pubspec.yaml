@@ -5,14 +5,17 @@ version: 0.1.0+1
 
 environment:
   sdk: '>=3.12.0 <4.0.0'
-  flutter: '>=3.44.0'
+  flutter: '>=3.47.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  flutter_scene: ^0.23.0
+  hooks: ^2.0.0
   media_kit: ^1.0.2
   media_kit_libs_audio: ^1.0.7
   meta: ^1.15.0
+  vector_math: ^2.2.0
   window_manager: ^0.5.0
 
 dev_dependencies:
@@ -34,6 +37,7 @@ flutter:
     - assets/scenery/
     - assets/images/character/
     - assets/sample_track/
+    - flutter_scene_generated/
   fonts:
     - family: Inter
       fonts:

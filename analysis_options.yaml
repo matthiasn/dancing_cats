@@ -10,11 +10,16 @@ linter:
     discarded_futures: false
     require_trailing_commas: false
     avoid_types_on_closure_parameters: false
+    # Flutter 3.47 adds this style lint; preserve the original 2D source.
+    prefer_if_elements_to_conditional_expressions: false
 
 analyzer:
   exclude:
     - '**/*.g.dart'
     - '**/*.freezed.dart'
+    - build/**
+    - macos/**
+    - linux/**
   errors:
     invalid_annotation_target: ignore
   language:

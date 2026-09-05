@@ -1,0 +1,35 @@
+material {
+  name: "WaterfrontWater",
+  shading_model: physical,
+  parameters: [
+    { type: float, name: seconds, default: 0 },
+  ],
+}
+
+fragment {
+  void Surface(inout MaterialInputs material) {
+    vec2 p = GetWorldPosition().xz;
+    float t = material_params.seconds;
+    vec2 slope = vec2(0.0);
+    // Crossing capillary ripples bend the reflected sky. Pixel derivatives
+    // fade unresolved detail instead of allowing distant specular glitter.
+    float footprint = max(length(dFdx(p)), length(dFdy(p)));
+    for (int i = 0; i < 8; i++) {
+      float n = float(i);
+      float angle = 0.4 + n * 2.39996;
+      vec2 wind = vec2(sin(angle), cos(angle));
+      float k = 0.9 * pow(1.43, n);
+      float resolved = 1.0 - smoothstep(0.55, 2.8, footprint * k);
+      float phase = dot(p, wind) * k - t * (1.2 + n * 0.29);
+      phase += 0.45 * sin(dot(p, vec2(0.12, 0.17)) + n);
+      slope += wind * cos(phase) * (0.085 / (1.0 + n * 0.16)) * resolved;
+    }
+    vec3 broad = GetWorldNormal();
+    material.normal = normalize(broad + vec3(-slope.x, 0.0, -slope.y));
+    material.base_color = vec4(0.006, 0.021, 0.028, 1.0);
+    material.roughness = 0.22 + 0.07 * smoothstep(0.5, 4.0, footprint);
+    material.metallic = 0.0;
+    material.ior = 1.333;
+    PrepareMaterial(material);
+  }
+}

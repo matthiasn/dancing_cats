@@ -1,0 +1,24 @@
+material {
+  name: "WaterfrontTeak",
+  shading_model: physical,
+}
+
+fragment {
+  float Hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  void Surface(inout MaterialInputs material) {
+    vec3 p = GetWorldPosition();
+    float plank = floor((p.x + 14.0) / 0.7);
+    float variation = Hash(vec2(plank, floor((p.z + mod(plank, 2.0) * 2.0) / 6.0)));
+    float grainPhase = p.x * 280.0 + 3.0 * sin(p.z * 0.65 + plank * 2.0) + sin(p.z * 3.7 + p.x * 8.0);
+    float resolved = 1.0 - smoothstep(0.8, 3.0, fwidth(grainPhase));
+    float grain = sin(grainPhase) * sin(grainPhase * 0.37 + p.z) * resolved;
+    vec3 wood = mix(vec3(0.12, 0.057, 0.025), vec3(0.23, 0.125, 0.058), variation);
+    material.base_color = vec4(wood * (1.0 + 0.13 * grain), 1.0);
+    material.roughness = 0.48 + 0.13 * variation;
+    material.clearcoat = 0.12;
+    material.clearcoat_roughness = 0.4;
+    PrepareMaterial(material);
+  }
+}
