@@ -335,6 +335,33 @@ class WaterfrontCat {
     }
   }
 
+  /// A seated flight-deck pose in the cat's local frame (+Z forward).
+  void seatPilot(double seconds) {
+    root.localTransform = Matrix4.identity();
+    torso.localTransform = Matrix4.identity();
+    waist.localTransform = Matrix4.translation(Vector3(0, 0.20, 0));
+    chest.localTransform = Matrix4.translation(Vector3(0, 0.38, 0));
+    head.localTransform = Matrix4.translation(Vector3(0, 0.85, 0))
+      ..rotateY(0.08 * math.sin(seconds * 0.55 + lane));
+    tail.visible = false;
+    for (var i = 0; i < 2; i++) {
+      final side = i == 0 ? -1.0 : 1.0;
+      shoulders[i].localTransform = Matrix4.translation(
+        Vector3(side * 0.44, 0.20, 0),
+      )..rotateX(-0.55);
+      elbows[i].localTransform = Matrix4.translation(Vector3(0, -0.54, 0))
+        ..rotateX(-1.02);
+      hips[i].localTransform = Matrix4.translation(Vector3(side * 0.21, 0, 0))
+        ..rotateX(-math.pi / 2);
+      knees[i].localTransform = Matrix4.translation(
+        Vector3(0, -WaterfrontLegPose.length, 0),
+      )..rotateX(math.pi / 2);
+      ankles[i].localTransform = Matrix4.translation(
+        Vector3(0, -WaterfrontLegPose.length, 0),
+      );
+    }
+  }
+
   void update(double seconds) {
     final pose = WaterfrontDancePose(seconds, lane);
     root.localTransform = Matrix4.translation(

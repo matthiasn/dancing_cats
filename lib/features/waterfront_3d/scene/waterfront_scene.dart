@@ -14,7 +14,7 @@ import 'package:vector_math/vector_math.dart';
 
 /// GPU owner. Build once, then update retained transforms and water buffers.
 class WaterfrontScene {
-  WaterfrontScene._(ShaderSkySource sky, this.waterMaterial, Material? teak) {
+  WaterfrontScene._(this.sky, this.waterMaterial, Material? teak) {
     final kit = WaterfrontMeshes.gpu();
     environment = WaterfrontEnvironment(
       kit,
@@ -40,9 +40,10 @@ class WaterfrontScene {
         color: Vector3(0.55, 0.66, 0.85),
         intensity: 1.3,
       );
+    skyLighting = SkyEnvironment(sky);
     scene.environmentSettings = EnvironmentSettings(
       skybox: Skybox(sky),
-      skyEnvironment: SkyEnvironment(sky),
+      skyEnvironment: skyLighting,
       toneMapping: ToneMappingMode.aces,
       exposure: 1.05,
       environmentIntensity: 2.2,
@@ -140,6 +141,9 @@ class WaterfrontScene {
 
   final Scene scene = Scene();
   final Material waterMaterial;
+  final ShaderSkySource sky;
+  late final SkyEnvironment skyLighting;
+  int? _skyLightInterval;
   late final WaterfrontEnvironment environment;
   late final WaterfrontAirliner airliner;
   late final WaterfrontDrones drones;
@@ -149,6 +153,16 @@ class WaterfrontScene {
   WaterfrontCameraPose pose = WaterfrontTimeline.camera(0);
 
   void sample(double seconds, {bool reducedMotion = false}) {
+    final source = sky;
+    if (source is PreprocessedSky) {
+      source.parameters.setFloat('seconds', seconds);
+      // Refresh reflections occasionally; visible clouds move every frame.
+      final interval = (seconds / 8).floor();
+      if (_skyLightInterval != interval) {
+        _skyLightInterval = interval;
+        skyLighting.invalidate();
+      }
+    }
     final stage = WaterfrontTimeline.camera(seconds);
     final framing = WaterfrontDroneShow.framing(
       seconds,
@@ -160,7 +174,7 @@ class WaterfrontScene {
       stage.fov + (0.90 - stage.fov) * framing,
     );
     drones.update(seconds, reducedMotion: reducedMotion);
-    environment.update(seconds);
+    environment.update(seconds, observer: pose.eye);
     airliner.update(seconds);
     water.update(seconds);
     for (final cat in cats) {
@@ -180,8 +194,8 @@ class WaterfrontScene {
     fovRadiansY:
         2 *
         math.atan(math.tan(pose.fov / 2) * math.max(1, (16 / 9) / aspectRatio)),
-    // All authored shots keep their subjects well beyond one metre. A less
-    // extreme depth range preserves precision on the distant bridge.
+    // The cockpit tracking shot stays outside the nose, with its subjects
+    // beyond one metre; retain depth precision for the distant bridge.
     fovNear: 1,
     fovFar: 1800,
   );

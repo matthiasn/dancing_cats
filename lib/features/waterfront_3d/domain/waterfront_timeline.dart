@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_airliner.dart';
 import 'package:vector_math/vector_math.dart';
 
 export 'waterfront_choreography.dart';
@@ -47,14 +48,46 @@ abstract final class WaterfrontTimeline {
       final b = _shots[i];
       if (t <= b.$1) {
         final u = ease((t - a.$1) / (b.$1 - a.$1));
-        return WaterfrontCameraPose(
+        final tour = WaterfrontCameraPose(
           a.$2 + (b.$2 - a.$2) * u,
           a.$3 + (b.$3 - a.$3) * u,
           a.$4 + (b.$4 - a.$4) * u,
         );
+        return _cockpitPass(t, tour);
       }
     }
     throw StateError('Camera timeline has no terminal shot');
+  }
+
+  /// Follow the aircraft in its own moving frame, holding both pilots in view.
+  /// The entry/exit envelope also eases velocity and acceleration to zero.
+  static WaterfrontCameraPose _cockpitPass(
+    double seconds,
+    WaterfrontCameraPose tour,
+  ) {
+    if (seconds <= 12 || seconds >= 32) return tour;
+    final sample = WaterfrontAirlinerFlight.sample(seconds);
+    if (sample == null) return tour;
+    final transform = WaterfrontAirlinerFlight.transform(sample);
+    final approach = ease(((seconds - 15) / 5).clamp(0.0, 1.0));
+    final departure = ease(((seconds - 25) / 5).clamp(0.0, 1.0));
+    final wide = Vector3(36, 9, 22);
+    final close = Vector3(18.8, 2.05, 0.15);
+    final alongside = Vector3(23, 5, -9);
+    final localEye = wide + (close - wide) * approach;
+    final eye = transform.transformed3(
+      localEye + (alongside - localEye) * departure,
+    );
+    final target = transform.transformed3(Vector3(13.7, 1.91, 0));
+    final blend =
+        ease(((seconds - 12) / 4).clamp(0.0, 1.0)) *
+        (1 - ease(((seconds - 28) / 4).clamp(0.0, 1.0)));
+    final fov = 0.72 + (0.42 - 0.72) * approach;
+    return WaterfrontCameraPose(
+      tour.eye + (eye - tour.eye) * blend,
+      tour.target + (target - tour.target) * blend,
+      tour.fov + (fov - tour.fov) * blend,
+    );
   }
 
   /// Helicopter follows an orbit above the tallest tower, framed by the

@@ -36,6 +36,8 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--times', default='0,12,20,27,42')
     parser.add_argument('--controls', action='store_true')
+    parser.add_argument('--native-size', action='store_true',
+                        help='Keep the initial window size to avoid a GPU resize during capture')
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[2]
     output = args.output.resolve()
@@ -74,7 +76,8 @@ def main():
                         time.sleep(0.1)
                     else:
                         raise RuntimeError(f'No ready GPU window; inspect {log_path}')
-                    window.configure(width=1600, height=900)
+                    if not args.native_size:
+                        window.configure(width=1600, height=900)
                     connection.sync()
                     # New skinned pipelines can need longer on the VM's first
                     # run. Wait for presented pixels, never accept a blank frame.

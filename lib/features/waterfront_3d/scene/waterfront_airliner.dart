@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_airliner.dart';
 import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_airliner_mesh.dart';
+import 'package:dancing_cats/features/waterfront_3d/scene/waterfront_cat.dart';
+import 'package:dancing_cats/features/waterfront_3d/scene/waterfront_cockpit.dart';
 import 'package:dancing_cats/features/waterfront_3d/scene/waterfront_meshes.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart';
@@ -11,6 +15,7 @@ class WaterfrontAirliner {
       ..add(body)
       ..add(trails);
     body
+      ..add(cockpit)
       ..add(airframe)
       ..add(beacons)
       ..add(strobes);
@@ -67,7 +72,7 @@ class WaterfrontAirliner {
       for (var i = 0; i < 29; i++) {
         kit.ball(
           airframe,
-          Vector3(-9 + i * 0.75, 0.5, side * 1.565),
+          WaterfrontAirlinerMesh.sideWindowPoint(-9 + i * 0.75, 0.5, side),
           Vector3(0.24, 0.28, 0.06),
           glass,
         );
@@ -75,17 +80,11 @@ class WaterfrontAirliner {
       for (var i = 0; i < 7; i++) {
         kit.ball(
           airframe,
-          Vector3(7.5 + i * 0.7, 1.65, side * 1.35),
+          WaterfrontAirlinerMesh.sideWindowPoint(7.5 + i * 0.7, 1.65, side),
           Vector3(0.23, 0.26, 0.07),
           glass,
         );
       }
-      kit.ball(
-        airframe,
-        Vector3(14.2, 1.28, side * 0.94),
-        Vector3(1.6, 0.48, 0.28),
-        glass,
-      );
       kit.ball(
         strobes,
         Vector3(-7, 0.6, side * 15),
@@ -121,10 +120,88 @@ class WaterfrontAirliner {
         );
       }
     }
+    _buildCockpit(kit);
     update(0);
   }
 
+  void _buildCockpit(WaterfrontMeshes kit) {
+    final trim = kit.material(WaterfrontColors.ink);
+    final upholstery = kit.material(WaterfrontColors.suit);
+    WaterfrontCockpit.build(kit, cockpit);
+    for (var index = 0; index < 2; index++) {
+      final z = index == 0 ? -0.57 : 0.57;
+      kit
+        ..box(
+          cockpit,
+          Vector3(13.30, 1.14, z),
+          Vector3(0.13, 0.65, 0.43),
+          upholstery,
+          name: 'pilot-seat-back',
+        )
+        ..box(
+          cockpit,
+          Vector3(13.5, 0.97, z),
+          Vector3(0.50, 0.10, 0.43),
+          upholstery,
+          name: 'pilot-seat',
+        );
+      final pilot = WaterfrontCat(kit, lane: index == 0 ? 0 : 2);
+      final mount = Node(
+        name: '747-pilot-$index',
+        localTransform: Matrix4.translation(Vector3(13.5, 1.04, z))
+          ..rotateY(math.pi / 2)
+          ..scaleByDouble(0.32, 0.32, 0.32, 1),
+      );
+      cockpit.add(mount..add(pilot.root));
+      pilots.add(pilot);
+      kit
+        ..beam(
+          cockpit,
+          Vector3(14.4, 0.65, z),
+          Vector3(13.78, 1.14, z),
+          0.055,
+          trim,
+        )
+        ..beam(
+          cockpit,
+          Vector3(13.78, 1.14, z - 0.14),
+          Vector3(13.78, 1.14, z + 0.14),
+          0.055,
+          trim,
+        );
+      for (final side in [-1.0, 1.0]) {
+        kit.beam(
+          cockpit,
+          Vector3(13.78, 1.14, z + side * 0.14),
+          Vector3(13.78, 1.19, z + side * 0.14),
+          0.055,
+          trim,
+        );
+      }
+    }
+    cockpit.add(
+      Node(localTransform: Matrix4.translation(Vector3(14.9, 1.95, 0)))
+        ..addComponent(
+          SpotLightComponent(
+            SpotLight(
+              color: Vector3(1, 0.83, 0.65),
+              intensity: 2.8,
+              range: 5,
+              direction: Vector3(-1, -0.35, 0),
+              innerConeAngle: 0.6,
+              outerConeAngle: 1.2,
+            ),
+          ),
+        ),
+    );
+  }
+
   static const trailSegments = 18;
+  final cockpit = Node(
+    name: '747-cockpit',
+    localTransform: WaterfrontAirlinerMesh.flightDeckTransform,
+  );
+  final List<WaterfrontCat> pilots = [];
   final root = Node(name: '747-pass');
   final body = Node(name: 'boeing-747');
   final airframe = Node(name: '747-airframe');
@@ -142,6 +219,9 @@ class WaterfrontAirliner {
     body
       ..visible = sample.opacity > 0
       ..localTransform = WaterfrontAirlinerFlight.transform(sample);
+    for (final pilot in pilots) {
+      pilot.seatPilot(seconds);
+    }
     beacons.visible = sample.beacon > 0;
     strobes.visible = sample.strobe > 0;
     // Four separate wakes track earlier engine positions. The gap behind each

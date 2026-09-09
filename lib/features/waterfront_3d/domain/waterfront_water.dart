@@ -33,23 +33,37 @@ class WaterfrontWater {
   final colors = Float32List((cells + 1) * (cells + 1) * 4);
   final List<int> indices = [];
 
+  /// Shared wave displacement and slopes, before the distant mesh edge fade.
+  /// Boats sample this same field over their footprint to follow passing swells.
+  static ({double height, double dx, double dz}) waveAt(
+    double x,
+    double z,
+    double seconds,
+  ) {
+    var height = 0.0;
+    var dx = 0.0;
+    var dz = 0.0;
+    for (final wave in _waves) {
+      final (wx, wz, length, amplitude, speed) = wave;
+      final k = 2 * math.pi / length;
+      final phase = k * (wx * x + wz * z) - seconds * speed;
+      height += amplitude * math.sin(phase);
+      final slope = amplitude * k * math.cos(phase);
+      dx += wx * slope;
+      dz += wz * slope;
+    }
+    return (height: height, dx: dx, dz: dz);
+  }
+
   void sample(double seconds) {
     for (var row = 0; row <= cells; row++) {
       final z = 20 - extent + row * extent / cells;
       for (var col = 0; col <= cells; col++) {
         final x = -extent / 2 + col * extent / cells;
-        var height = 0.0;
-        var dx = 0.0;
-        var dz = 0.0;
-        for (final wave in _waves) {
-          final (wx, wz, length, amplitude, speed) = wave;
-          final k = 2 * math.pi / length;
-          final phase = k * (wx * x + wz * z) - seconds * speed;
-          height += amplitude * math.sin(phase);
-          final slope = amplitude * k * math.cos(phase);
-          dx += wx * slope;
-          dz += wz * slope;
-        }
+        final wave = waveAt(x, z, seconds);
+        final height = wave.height;
+        var dx = wave.dx;
+        var dz = wave.dz;
         final edgeDistance = math.min(
           math.min(col, cells - col),
           math.min(row, cells - row),

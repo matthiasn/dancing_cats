@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_airliner.dart';
+import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_airliner_mesh.dart';
 import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_geography.dart';
 import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_timeline.dart';
 import 'package:flutter_scene/scene.dart';
@@ -9,7 +11,7 @@ import 'package:vector_math/vector_math.dart';
 
 void main() {
   test(
-    'aerial camera frames the aircraft, yacht and both bridge landings',
+    'tour frames the helicopter and yacht before tracking both cockpit pilots',
     () {
       const size = Size(1600, 900);
       PerspectiveCamera camera(double time) {
@@ -21,7 +23,7 @@ void main() {
         );
       }
 
-      for (final time in [12.0, 16.0, 20.0]) {
+      for (final time in [12.0]) {
         final aircraft = camera(
           time,
         ).worldToScreen(WaterfrontTimeline.aircraft(time), size)!;
@@ -30,14 +32,22 @@ void main() {
       }
       final yacht = camera(0).worldToScreen(Vector3(-16, 2, -16.65), size)!;
       expect(yacht.dx, inInclusiveRange(950, 1520));
-      for (final landmark in [
-        Vector3(-16, 2, -16.65),
-        WaterfrontGeography.ikoyiLanding,
-        WaterfrontGeography.lekkiLanding,
-      ]) {
-        final screen = camera(20).worldToScreen(landmark, size)!;
-        expect(screen.dx, inInclusiveRange(80, 1520));
-        expect(screen.dy, inInclusiveRange(60, 840));
+      for (final time in [20.0, 22.0, 25.0]) {
+        final transform = WaterfrontAirlinerFlight.transform(
+          WaterfrontAirlinerFlight.sample(time)!,
+        );
+        for (final side in [-1.0, 1.0]) {
+          final face = transform.transformed3(
+            WaterfrontAirlinerMesh.flightDeckTransform.transformed3(
+              Vector3(13.75, 1.51, side * 0.57),
+            ),
+          );
+          final screen = camera(time).worldToScreen(face, size)!;
+          expect(screen.dx, inInclusiveRange(200, 1400));
+          expect(screen.dy, inInclusiveRange(150, 750));
+          final distance = (WaterfrontTimeline.camera(time).eye - face).length;
+          expect(distance, inInclusiveRange(1.0, 6.5));
+        }
       }
     },
   );
@@ -49,7 +59,7 @@ void main() {
         final time = frame / 60;
         final pose = WaterfrontTimeline.camera(time);
         expect(pose.eye.y, greaterThan(4));
-        expect((pose.eye - pose.target).length, greaterThan(10));
+        expect((pose.eye - pose.target).length, greaterThan(3));
         if (pose.eye.z < -85) {
           expect(pose.eye.y, greaterThan(WaterfrontLayout.maxTowerHeight + 10));
         }
@@ -83,7 +93,7 @@ void main() {
   );
 
   test('shot joins have continuous position and negligible boundary speed', () {
-    for (final time in [5.0, 12.0, 20.0, 27.0, 35.0, 42.0]) {
+    for (final time in [5.0, 12.0, 35.0, 42.0]) {
       final a = WaterfrontTimeline.camera(time - 0.001);
       final b = WaterfrontTimeline.camera(time + 0.001);
       expect((a.eye - b.eye).length, lessThan(0.00001));
@@ -91,6 +101,24 @@ void main() {
       expect((a.fov - b.fov).abs(), lessThan(0.00001));
     }
   });
+
+  test(
+    'aircraft tracking joins preserve velocity and deterministic seeking',
+    () {
+      for (final time in [12.0, 15.0, 16.0, 20.0, 25.0, 28.0, 30.0, 32.0]) {
+        const dt = 0.0001;
+        final before = WaterfrontTimeline.camera(time - dt);
+        final at = WaterfrontTimeline.camera(time);
+        final after = WaterfrontTimeline.camera(time + dt);
+        final incoming = (at.eye - before.eye) / dt;
+        final outgoing = (after.eye - at.eye) / dt;
+        expect((incoming - outgoing).length, lessThan(0.2));
+        expect((after.target - before.target).length, lessThan(0.1));
+        WaterfrontTimeline.camera(0);
+        expect(WaterfrontTimeline.camera(time).eye, at.eye);
+      }
+    },
+  );
 
   test(
     'leg IK holds shoe soles at the authored lift through a dance phrase',

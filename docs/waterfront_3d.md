@@ -81,8 +81,15 @@ keep their relationship. Moving the viewpoint restores the original artwork's
 open-water foreground without moving the bridge off its banks.
 
 The yacht sits at (-16, 0, -16.65), on audience-right in the stage cameras,
-alongside a jetty attached to the stage. Hanging fenders fill the narrow
-berthing gap; three mooring lines connect the gently bobbing hull to fixed
+alongside a jetty attached to the stage. The yacht samples four waterline points from the same wave field as the
+creek: their average drives heave and their height differences drive gentle
+pitch and roll. Hull-footprint averaging reduces its response to short chop.
+The salon and flybridge have warm ceiling strips and interior lights behind
+blue-tinted transparent glazing. Steady red port, green starboard, white masthead and
+white stern fixtures travel with the yacht; their viewing sectors follow the
+boat orientation. Colours and sectors use the [navigation-light definitions](https://navcen.uscg.gov/navigation-rules-amalgamated)
+as visual reference.
+Hanging fenders fill the narrow berthing gap; three mooring lines connect the gently bobbing hull to fixed
 bollards on the pier. The central sightline stays over water
 from Z=-16 through Z=-95 before meeting the bridge farther back. The deck
 fills the lower frame, palms frame the sides, and the skyline reads behind
@@ -139,7 +146,8 @@ and exact placement are artistic, not a reconstruction of real Lagos buildings.
 The camera uses seven authored eye/target/lens keys over 42 seconds. Quintic
 interpolation brings velocity and acceleration to zero at each boundary.
 The opening frames the pylon beside the stage. The climb clears the bridge,
-the wide aerial key frames both landings and the creek,
+a tracking detour from 12–32 seconds catches the 747,
+holds its cockpit at 20–25 seconds, then rejoins the waterfront tour,
 and the final view returns to the trio. From 48–62 seconds it eases wider
 to include the drone formations overhead, still keeping the stage in frame. Narrow viewports
 widen the vertical field of view to preserve horizontal staging. The helicopter
@@ -153,6 +161,20 @@ The pass repeats with the 180-second waterfront cycle. A contoured fuselage
 includes the upper-deck hump; solid swept wings carry four nacelles, with
 horizontal stabilizers and a blue vertical fin completing the silhouette.
 The original jet bitmap is a reference only and is not used in the 3D renderer.
+The forward upper shell has shallow windscreen openings above a broad,
+rounded radome, a curved crown and a thin center pillar. Crew and instruments
+are scaled together into the raised flight deck. The windshield has transparent
+six flat panes, opaque reveals, rubber seals and wipers. Two retained cat
+rigs sit at paired yokes in a lit cockpit with seats, rudder pedals, a sloping
+six-display instrument panel, autopilot readouts, four engine throttle levers,
+flight-management keypads and overhead switch banks. The fixture geometry is
+instanced separately from the pilots. The layout is a procedural visual
+interpretation of the [Boeing 747-400 flight deck](https://secure.boeingimages.com/archive/747-400-Flight-Deck-2F3XC557G3I.html),
+not a functional cockpit simulator. Their seated pose reuses the
+stage cats’ skinned suits and sculpted faces; only their heads turn gently.
+The cockpit stays outside static instancing to preserve skinning and its light.
+The camera tracks aircraft-local coordinates so the pilots stay framed while
+the airliner moves. The close-up retains the one-metre near plane.
 Four translucent wakes sample historical engine positions; the airframe is
 instanced separately from its moving beacon and strobe nodes. Aircraft flashes
 reuse the source timing and disappear completely between pulses.
@@ -219,7 +241,10 @@ choreography, not a collision-certified aircraft flight planner.
 `waterfront_drones.dart` retains one instanced sphere batch and updates transforms
 and light colours. Drones participate in depth testing, fog and bloom. `D`
 seeks to the opening text; reduced motion freezes the final text and wide camera.
-The blue-hour sky (matched to the original artwork), cold directional fill
+The blue-hour sky uses a moving lower cloud bank and a slower high veil,
+with gently changing coverage. A shader time uniform follows scene playback;
+sky reflections refresh every eight scene seconds through time-sliced baking.
+The cold directional fill
 and exponential height fog leave
 nearby stage lights readable while dissolving the distant city into mist.
 Pylon tips and tall rooftops flash red together: 0.5 seconds at constant

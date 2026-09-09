@@ -4,6 +4,7 @@ import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_geography.
 import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_prop_meshes.dart';
 import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_road_mesh.dart';
 import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_timeline.dart';
+import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_water.dart';
 import 'package:dancing_cats/features/waterfront_3d/scene/waterfront_meshes.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart';
@@ -44,6 +45,7 @@ class WaterfrontEnvironment {
   final stationary = Node(name: 'waterfront');
   final yacht = Node(name: 'yacht');
   final moorings = Node(name: 'yacht-moorings');
+  final _yachtNavigationLights = <(Node, Vector3, double, double)>[];
   final _mooringLines = <(Node, Vector3, Vector3)>[];
   static final _yachtBerth = Vector3(-16, 0, -16.65);
   final helicopter = Node(name: 'helicopter');
@@ -639,6 +641,11 @@ class WaterfrontEnvironment {
     final hull = kit.material(WaterfrontColors.white, roughness: 0.3);
     final glass = kit.material(WaterfrontColors.glass, roughness: 0.18);
     final deck = kit.material(WaterfrontColors.wood);
+    final cabinGlass = PhysicallyBasedMaterial()
+      ..baseColorFactor = Vector4(0.022, 0.060, 0.095, 0.55)
+      ..alphaMode = AlphaMode.blend
+      ..roughnessFactor = 0.14
+      ..metallicFactor = 0.12;
     const section = WaterfrontPropMeshes.yachtSection;
     void shell(String name, Material material, List<List<Vector3>> rings) {
       kit.sculpt(
@@ -669,7 +676,7 @@ class WaterfrontEnvironment {
       section(y: 1.87, length: 17.1, width: 5.15, x: -0.15),
       section(y: 1.90, length: 17.1, width: 5.15, x: -0.15),
     ]);
-    shell('swept-cabin-glazing', glass, [
+    shell('swept-cabin-glazing', cabinGlass, [
       section(y: 1.91, length: 11.4, width: 4.5, x: -1.3, bow: false),
       section(y: 2.1, length: 11.1, width: 4.45, x: -1.4, bow: false),
       section(y: 3.05, length: 8.3, width: 3.75, x: -2, bow: false),
@@ -679,7 +686,7 @@ class WaterfrontEnvironment {
       section(y: 3.17, length: 10.5, width: 4.45, x: -1.7, bow: false),
       section(y: 3.3, length: 9.9, width: 4.1, x: -1.8, bow: false),
     ]);
-    shell('flybridge-glazing', glass, [
+    shell('flybridge-glazing', cabinGlass, [
       section(y: 3.29, length: 6.4, width: 3.15, x: -2.6, bow: false),
       section(y: 4, length: 4.8, width: 2.65, x: -3, bow: false),
     ]);
@@ -688,6 +695,7 @@ class WaterfrontEnvironment {
       section(y: 4.1, length: 6.7, width: 3.6, x: -2.65, bow: false),
       section(y: 4.21, length: 6.1, width: 3.25, x: -2.7, bow: false),
     ]);
+    _buildYachtLighting(hull, deck);
     final rail = section(y: 2.52, length: 17.2, width: 5.35);
     for (var i = 0; i < rail.length; i++) {
       final p = rail[i];
@@ -730,6 +738,151 @@ class WaterfrontEnvironment {
       final line = kit.beam(moorings, ends.$1, ends.$2, 0.065, deck);
       _mooringLines.add((line, ends.$1, ends.$2));
     }
+  }
+
+  void _buildYachtLighting(Material hull, Material deck) {
+    final warm = UnlitMaterial()..baseColorFactor = Vector4(2.2, 1.15, 0.42, 1);
+    final upholstery = kit.material(WaterfrontColors.cream);
+    final dark = kit.material(WaterfrontColors.ink);
+    for (final side in [-1.0, 1.0]) {
+      kit
+        ..box(
+          yacht,
+          Vector3(-2.5, 2.12, side * 1.25),
+          Vector3(4.2, 0.36, 0.62),
+          upholstery,
+          name: 'salon-sofa',
+        )
+        ..box(
+          yacht,
+          Vector3(-2.5, 2.39, side * 1.48),
+          Vector3(4.2, 0.36, 0.17),
+          upholstery,
+          name: 'salon-seat-back',
+        )
+        ..box(
+          yacht,
+          Vector3(-2.5, 2.98, side * 0.95),
+          Vector3(3.8, 0.035, 0.07),
+          warm,
+          name: 'salon-ceiling-light',
+        )
+        ..box(
+          yacht,
+          Vector3(-3, 3.96, side * 0.72),
+          Vector3(2.2, 0.035, 0.055),
+          warm,
+          name: 'flybridge-ceiling-light',
+        );
+    }
+    kit
+      ..box(
+        yacht,
+        Vector3(-2.1, 2.25, 0),
+        Vector3(1.8, 0.10, 1),
+        deck,
+        name: 'salon-table',
+      )
+      ..box(yacht, Vector3(-2.1, 2.07, 0), Vector3(0.18, 0.34, 0.18), hull)
+      ..box(
+        yacht,
+        Vector3(-4.9, 2.45, 0),
+        Vector3(0.12, 0.9, 2.6),
+        upholstery,
+        name: 'salon-partition',
+      );
+    final lower = WaterfrontPropMeshes.yachtSection(
+      y: 2.10,
+      length: 11.1,
+      width: 4.45,
+      x: -1.4,
+      bow: false,
+    );
+    final upper = WaterfrontPropMeshes.yachtSection(
+      y: 3.05,
+      length: 8.3,
+      width: 3.75,
+      x: -2,
+      bow: false,
+    );
+    for (var i = 0; i < lower.length; i += 8) {
+      kit.beam(yacht, lower[i], upper[i], 0.065, hull);
+    }
+    for (final position in [Vector3(-2.5, 2.87, 0), Vector3(-3, 3.85, 0)]) {
+      yacht.add(
+        Node(
+          name: 'yacht-interior-light',
+          localTransform: Matrix4.translation(position),
+        )..addComponent(
+          SpotLightComponent(
+            SpotLight(
+              color: Vector3(1, 0.67, 0.34),
+              intensity: 18,
+              range: 5,
+              direction: Vector3(0, -1, 0),
+              innerConeAngle: 0.65,
+              outerConeAngle: 1.2,
+            ),
+          ),
+        ),
+      );
+    }
+    void navigation(
+      String name,
+      Vector3 at,
+      Vector3 color,
+      double from,
+      double to,
+    ) {
+      kit.box(
+        yacht,
+        at - Vector3(0, 0.07, 0),
+        Vector3(0.32, 0.13, 0.22),
+        dark,
+        name: '$name-housing',
+      );
+      final emitter = kit.ball(
+        yacht,
+        at,
+        Vector3.all(0.16),
+        UnlitMaterial()
+          ..baseColorFactor = Vector4(color.x * 5, color.y * 5, color.z * 5, 1),
+        name: name,
+      );
+      _yachtNavigationLights.add((emitter, at, from, to));
+    }
+
+    // Bow is +X: port is -Z and starboard +Z. Steady sector lights.
+    const sideArc = math.pi * 5 / 8;
+    navigation(
+      'yacht-port-red',
+      Vector3(1.5, 3.17, -2.04),
+      Vector3(1, 0.006, 0.001),
+      -sideArc,
+      0,
+    );
+    navigation(
+      'yacht-starboard-green',
+      Vector3(1.5, 3.17, 2.04),
+      Vector3(0.004, 1, 0.035),
+      0,
+      sideArc,
+    );
+    navigation(
+      'yacht-masthead-white',
+      Vector3(-3.48, 5.42, 0),
+      Vector3(1, 0.93, 0.78),
+      -sideArc,
+      sideArc,
+    );
+    // The stern sector wraps around +/- pi; handled by the visibility sampler.
+    navigation(
+      'yacht-stern-white',
+      Vector3(-8.5, 2.36, 0),
+      Vector3(1, 0.93, 0.78),
+      sideArc,
+      -sideArc,
+    );
   }
 
   void _buildHelicopter() {
@@ -783,15 +936,48 @@ class WaterfrontEnvironment {
     );
   }
 
-  void update(double seconds) {
+  void update(double seconds, {Vector3? observer}) {
     // A steady half-second flash, then 1.5 seconds completely dark. Hide the
     // emitters while off so fog cannot turn a black mesh into a visible dot.
     warningLights.visible = seconds % 2 < 0.5;
     // The aircraft uses a separate 60 flashes/minute anticollision beacon.
     aircraftBeacon.visible = seconds % 1 < 0.15;
-    yacht.localTransform = Matrix4.translation(
-      _yachtBerth + Vector3(0, 0.06 * math.sin(seconds * 0.8), 0),
-    )..rotateX(0.015 * math.sin(seconds * 0.7));
+    // Average support at four waterline points: short chop is damped by the
+    // hull length while the boat heaves, pitches and rolls with the same swell.
+    double height(double x, double z) => WaterfrontWater.waveAt(
+      _yachtBerth.x + x,
+      _yachtBerth.z + z,
+      seconds,
+    ).height;
+    final bowPort = height(4, -1.8);
+    final bowStarboard = height(4, 1.8);
+    final sternPort = height(-4, -1.8);
+    final sternStarboard = height(-4, 1.8);
+    final heave = (bowPort + bowStarboard + sternPort + sternStarboard) / 4;
+    final pitch = math.atan2(
+      (bowPort + bowStarboard - sternPort - sternStarboard) / 2,
+      8,
+    );
+    final roll = -math.atan2(
+      (bowStarboard + sternStarboard - bowPort - sternPort) / 2,
+      3.6,
+    );
+    yacht.localTransform =
+        Matrix4.translation(_yachtBerth + Vector3(0, heave, 0))
+          ..rotateZ(pitch)
+          ..rotateX(roll);
+    if (observer != null) {
+      final localEye = Matrix4.inverted(
+        yacht.localTransform,
+      ).transformed3(observer);
+      for (final light in _yachtNavigationLights) {
+        final direction = localEye - light.$2;
+        final bearing = math.atan2(direction.z, direction.x);
+        light.$1.visible = light.$3 <= light.$4
+            ? bearing >= light.$3 && bearing <= light.$4
+            : bearing >= light.$3 || bearing <= light.$4;
+      }
+    }
     for (final line in _mooringLines) {
       final boatEnd = yacht.localTransform.transformed3(line.$2);
       final delta = line.$3 - boatEnd;

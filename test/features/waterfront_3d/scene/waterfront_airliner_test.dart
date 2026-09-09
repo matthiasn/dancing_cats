@@ -3,6 +3,7 @@ import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_airliner.d
 import 'package:dancing_cats/features/waterfront_3d/domain/waterfront_airliner_mesh.dart';
 import 'package:dancing_cats/features/waterfront_3d/scene/waterfront_airliner.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vector_math/vector_math.dart';
 
 import 'waterfront_test_meshes.dart';
 
@@ -55,6 +56,66 @@ void main() {
       jet.update(8.6);
       expect(jet.beacons.visible, isFalse);
       expect(jet.strobes.visible, isFalse);
+    },
+  );
+
+  test('two seated pilots follow the aircraft and reproduce a paused pose', () {
+    final jet = WaterfrontAirliner(testMeshes())..update(22);
+    expect(jet.pilots, hasLength(2));
+    final heads = [
+      for (final pilot in jet.pilots) pilot.head.globalTransform.clone(),
+    ];
+    final inverse = Matrix4.inverted(jet.cockpit.globalTransform);
+    final localHeads = [
+      for (final head in heads) inverse.transformed3(head.getTranslation()),
+    ];
+    expect(localHeads[0].z, closeTo(-0.57, 1e-5));
+    expect(localHeads[1].z, closeTo(0.57, 1e-5));
+    for (final head in localHeads) {
+      expect(head.x, inInclusiveRange(13, 14));
+      expect(head.y, inInclusiveRange(1.4, 1.7));
+    }
+    jet.update(23);
+    expect(jet.pilots.first.head.globalTransform, isNot(heads.first));
+    jet.update(22);
+    for (var i = 0; i < 2; i++) {
+      expect(jet.pilots[i].head.globalTransform, heads[i]);
+      expect(jet.pilots[i].tail.visible, isFalse);
+    }
+    expect(WaterfrontAirlinerMesh.cockpitWindows, hasLength(6));
+    expect(
+      jet.cockpit.children.where((n) => n.name == '747-flight-deck-fixtures'),
+      hasLength(1),
+    );
+  });
+
+  test(
+    'six windscreen panes are flat, mirrored and above the instrument panel',
+    () {
+      final panes = WaterfrontAirlinerMesh.cockpitWindows;
+      expect(panes, hasLength(6));
+      for (final pane in panes) {
+        expect(pane, hasLength(4));
+        final normal = (pane[1] - pane[0])
+            .cross(pane[2] - pane[0])
+            .normalized();
+        for (final vertex in pane) {
+          expect((vertex - pane[0]).dot(normal).abs(), lessThan(1e-5));
+          expect(vertex.y, inInclusiveRange(1.78, 2.08));
+        }
+      }
+      for (var bay = 0; bay < 3; bay++) {
+        final port = panes[bay * 2];
+        final starboard = panes[bay * 2 + 1];
+        for (final vertex in port) {
+          expect(
+            starboard.any(
+              (p) => (p - Vector3(vertex.x, vertex.y, -vertex.z)).length < 1e-5,
+            ),
+            isTrue,
+          );
+        }
+      }
     },
   );
 
